@@ -1,65 +1,153 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { useSocket } from "@/context/SocketContext";
+import { useRouter } from "next/navigation";
+import { cn } from "@/lib/utils";
 
 export default function Home() {
+  const { createGame, joinGame } = useSocket();
+  const router = useRouter();
+  const [mode, setMode] = useState<"menu" | "create" | "join">("menu");
+  const [length, setLength] = useState(4);
+  const [roomId, setRoomId] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleCreate = async () => {
+    setLoading(true);
+    const id = await createGame(length);
+    router.push(`/game/${id}`);
+  };
+
+  const handleJoin = async () => {
+    if (!roomId) return;
+    setLoading(true);
+    const success = await joinGame(roomId.toUpperCase());
+    if (success) {
+      router.push(`/game/${roomId.toUpperCase()}`);
+    } else {
+      setLoading(false);
+    }
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <div className="flex flex-col items-center justify-center w-full max-w-md">
+      <motion.h1
+        initial={{ y: -50, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        className="text-6xl font-black text-transparent bg-clip-text bg-gradient-to-br from-white to-white/50 mb-12 tracking-tighter drop-shadow-lg"
+      >
+        NUMBER<br />DUEL
+      </motion.h1>
+
+      <div className="w-full glass-panel p-8 rounded-3xl relative overflow-hidden">
+        <AnimatePresence mode="wait">
+          {mode === "menu" && (
+            <motion.div
+              key="menu"
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 20 }}
+              className="flex flex-col gap-4"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+              <Button onClick={() => setMode("create")} variant="primary">
+                Create Game
+              </Button>
+              <Button onClick={() => setMode("join")} variant="secondary">
+                Join Game
+              </Button>
+            </motion.div>
+          )}
+
+          {mode === "create" && (
+            <motion.div
+              key="create"
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 20 }}
+              className="flex flex-col gap-6"
             >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+              <div className="text-center">
+                <h2 className="text-xl font-bold mb-2">Secret Length</h2>
+                <div className="flex justify-center gap-2">
+                  {[3, 4, 5, 6, 7, 8].map((l) => (
+                    <button
+                      key={l}
+                      onClick={() => setLength(l)}
+                      className={cn(
+                        "w-10 h-10 rounded-full font-bold transition-all",
+                        length === l
+                          ? "bg-white text-black scale-110 shadow-lg"
+                          : "bg-white/10 hover:bg-white/20"
+                      )}
+                    >
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <Button onClick={handleCreate} disabled={loading} variant="primary">
+                {loading ? "Creating..." : "Start Game"}
+              </Button>
+              <button
+                onClick={() => setMode("menu")}
+                className="text-white/50 hover:text-white text-sm mt-2"
+              >
+                Back
+              </button>
+            </motion.div>
+          )}
+
+          {mode === "join" && (
+            <motion.div
+              key="join"
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 20 }}
+              className="flex flex-col gap-6"
+            >
+              <div>
+                <label className="block text-sm font-bold mb-2 ml-1">Room Code</label>
+                <input
+                  type="text"
+                  value={roomId}
+                  onChange={(e) => setRoomId(e.target.value.toUpperCase())}
+                  placeholder="XY12AB"
+                  className="w-full bg-black/20 border-2 border-white/10 rounded-xl px-4 py-3 text-2xl font-mono text-center focus:outline-none focus:border-white/50 transition-colors placeholder:text-white/10"
+                  maxLength={6}
+                />
+              </div>
+              <Button onClick={handleJoin} disabled={loading || roomId.length < 6} variant="primary">
+                {loading ? "Joining..." : "Join Game"}
+              </Button>
+              <button
+                onClick={() => setMode("menu")}
+                className="text-white/50 hover:text-white text-sm mt-2"
+              >
+                Back
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
+  );
+}
+
+function Button({ children, variant = "primary", className, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" }) {
+  return (
+    <button
+      className={cn(
+        "w-full py-4 rounded-xl font-bold text-lg transition-all active:scale-95",
+        variant === "primary"
+          ? "bg-white text-black hover:bg-white/90 shadow-[0_0_20px_rgba(255,255,255,0.3)]"
+          : "bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/10",
+        className
+      )}
+      {...props}
+    >
+      {children}
+    </button>
   );
 }
